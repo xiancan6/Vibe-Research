@@ -309,7 +309,7 @@ Use a Node 22 build stage to run `npm ci` and `npm run build`; copy `frontend/di
 
 `migrate_local_data.py` must require `DATABASE_URL`, read the local FileStorage source, copy documents/reports/decisions to Postgres, print count totals, and never delete the local source. Test its dry-run count calculation with a temporary FileStorage fixture.
 
-- [ ] **Step 6: Build and run the image locally**
+- [x] **Step 6: Build and run the image locally**
 
 Run:
 
@@ -327,7 +327,7 @@ Invoke-WebRequest http://127.0.0.1:10000/decision
 
 Expected: both return HTTP 200; `decision` returns the SPA rather than JSON or 404.
 
-- [ ] **Step 7: Commit packaging and documentation**
+- [x] **Step 7: Commit packaging and documentation**
 
 ```bash
 git add Dockerfile .dockerignore render.yaml backend/migrate_local_data.py backend/app.py backend/tests/test_cloud_runtime.py README.md backend/README.md
