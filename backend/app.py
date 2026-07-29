@@ -28,10 +28,21 @@ import market
 import myreports as mr
 import reflection as reflect_layer
 
-app = FastAPI(title="Vibe-Research API", version="0.2.2")
+# 决策引擎（只读投研，不含任何交易功能）
+from decision import DecisionEngine, CandidateScanner, explain_decision
+from portfolio_sources.sync_scheduler import sync_now, get_last_sync
+from portfolio_sources.normalizer import load_sync_meta
+
+app = FastAPI(title="Vibe-Research API", version="0.2.3")
 
 # 每半小时后台刷新持仓数据
 pf.start_scheduler(1800)
+
+# 启动持仓同步调度器（同花顺只读同步）
+from portfolio_sources.sync_scheduler import start_sync_scheduler
+start_sync_scheduler()
+
+_DECISION_ENGINE = DecisionEngine()
 
 # CORS：默认放开（本地自托管友好）；公网部署时用 VR_ALLOW_ORIGINS 收紧成白名单。
 #   例：VR_ALLOW_ORIGINS="https://myhost"  （逗号分隔多个）
@@ -662,3 +673,129 @@ def industry(top: int = Query(20, ge=5, le=50)):
         return {"data": data}
     except Exception as e:  # noqa: BLE001
         raise HTTPException(502, f"行业排名异常：{e}") from e
+
+
+# ---- 持仓同步（只读）----
+
+class CodeIn(BaseModel):
+    code: str
+
+
+@app.post("/api/portfolio/sync")
+def portfolio_sync():
+    """从同花顺只读同步持仓（不提供买入、卖出、撤单功能）。"""
+    result = sync_now()
+    return {
+        "success": result.success,
+        "entry_count": len(result.entries),
+        "error": result.error,
+        "synced_at": result.synced_at,
+    }
+
+
+@app.get("/api/portfolio/sync-status")
+def portfolio_sync_status():
+    """持仓同步状态。"""
+    result, sync_time = get_last_sync()
+    meta = load_sync_meta()
+    if result and result.entries:
+        stale = any(e.stale for e in result.entries)
+    else:
+        stale = False
+    return {
+        "last_sync_time": sync_time or meta.get("last_sync_time"),
+        "source": meta.get("source"),
+        "entry_count": meta.get("entry_count", 0),
+        "stale": stale,
+    }
+
+
+# ---- 决策分析（只读投研，不含任何交易建议）----
+
+
+@app.post("/api/decision/analyze")
+def decision_analyze(req: CodeIn):
+    """对指定A股代码运行决策分析（只读，不下单）。"""
+    code = req.code.strip()
+    if not code.isdigit() or len(code) != 6:
+        raise HTTPException(400, "代码必须是6位数字")
+    try:
+        quote = astock.tencent_quote([code]).get(code, {})
+        kline_data = astock.kline(code, category=4, offset=100)
+        financials = astock.financials(code)
+        info = astock.individual_info(code)
+    except astock.DependencyMissing:
+        kline_data = None
+        financials = None
+        info = None
+    except Exception:
+        quote = {}
+        kline_data = None
+        financials = None
+        info = None
+    name = (quote or {}).get("name", (info or {}).get("name", code) if info else code)
+    decision = _DECISION_ENGINE.analyze(
+        code=code, name=name,
+        quote=quote, kline=kline_data,
+        financials=financials, info=info,
+    )
+    _DECISION_ENGINE.save_decision(decision)
+    return {"data": decision.to_dict()}
+
+
+@app.post("/api/decision/analyze-portfolio")
+def decision_analyze_portfolio():
+    """对当前持仓运行决策分析。"""
+    pf_data = pf.get_portfolio()
+    holdings = pf_data.get("holdings", [])
+    decisions = []
+    for h in holdings:
+        code = h["code"]
+        try:
+            quote = astock.tencent_quote([code]).get(code, {})
+            kline_data = astock.kline(code, category=4, offset=100)
+            financials = astock.financials(code)
+        except Exception:
+            quote = {}
+            kline_data = None
+            financials = None
+        decision = _DECISION_ENGINE.analyze(
+            code=code,
+            name=h.get("name", ""),
+            is_owned=True,
+            owned_shares=h.get("shares", 0),
+            owned_cost=h.get("cost", 0),
+            quote=quote,
+            kline=kline_data,
+            financials=financials,
+            portfolio_synced_at=h.get("synced_at", ""),
+        )
+        _DECISION_ENGINE.save_decision(decision)
+        decisions.append(decision.to_dict())
+    return {
+        "data": {
+            "decisions": decisions,
+            "strategy_version": _DECISION_ENGINE.strategy.version,
+            "total_analyzed": len(decisions),
+        }
+    }
+
+
+@app.get("/api/decision/history")
+def decision_history(code: str = Query(default=None), limit: int = Query(default=50, ge=1, le=200)):
+    """查看历史决策记录。"""
+    history = _DECISION_ENGINE.load_decision_history(code=code, limit=limit)
+    return {"data": [d.to_dict() for d in history], "count": len(history)}
+
+
+@app.get("/api/decision/strategy")
+def decision_strategy():
+    """当前策略版本信息。"""
+    sv = _DECISION_ENGINE.strategy
+    return {
+        "data": {
+            "version": sv.version,
+            "description": sv.description,
+            "experimental": sv.experimental,
+        }
+    }

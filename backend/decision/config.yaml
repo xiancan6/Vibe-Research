@@ -1,0 +1,58 @@
+strategy:
+  version: "baseline_v0_1"
+  description: "实验性基线策略 v0.1。基于六维评分。明确为实验策略，未经验证，不宣称盈利。"
+  experimental: true
+
+scoring:
+  # 各维度权重（总和1.0）
+  weights:
+    trend_structure: 0.30
+    relative_strength: 0.20
+    volume_money_flow: 0.15
+    financial_quality: 0.20
+    industry_strength: 0.10
+    event_risk: 0.05
+
+  # 阈值
+  thresholds:
+    buy_candidate: 75.0
+    hold: 60.0
+    reduce: 40.0
+    sell: 0.0
+
+  # 趋势
+  trend:
+    ma_short: 20
+    ma_long: 60
+    ma_trend_days: 5
+    far_from_ma_ratio: 0.15
+
+  # 相对强度
+  relative_strength:
+    benchmark: "000300"
+    lookback_days: 20
+    industry_rank_percentile: 0.3
+
+  # 成交量
+  volume:
+    ma_days: 20
+    shrink_ratio: 0.5
+    up_volume_confirm_ratio: 0.5
+
+  # 财务
+  financial:
+    revenue_growth_min: -0.20
+    net_profit_growth_min: -0.30
+    debt_ratio_max: 0.85
+
+  # 事件
+  event:
+    lockup_days_threshold: 30
+
+data:
+  max_kline_days: 200
+  cache_ttl_seconds: 1800
+
+scan:
+  max_candidates: 20
+  exchanges: ["sh", "sz"]

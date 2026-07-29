@@ -272,4 +272,11 @@ export const api = {
   uploadReport: (name: string, contentB64: string) =>
     request<MyReport>("/myreports", "POST", { name, content_b64: contentB64 }),
   deleteReport: (id: string) => request<{ ok: boolean }>(`/myreports/${id}`, "DELETE"),
+  // ---- 决策引擎（只读投研）----
+  portfolioSync: () => request<{ success: boolean; entry_count: number; error?: string; synced_at: string }>("/portfolio/sync", "POST"),
+  portfolioSyncStatus: () => get<{ last_sync_time: string | null; source: string | null; entry_count: number; stale: boolean }>("/portfolio/sync-status"),
+  decisionAnalyze: (code: string) => request<any>("/decision/analyze", "POST", { code }),
+  decisionAnalyzePortfolio: () => request<{ decisions: any[]; strategy_version: string; total_analyzed: number }>("/decision/analyze-portfolio", "POST"),
+  decisionHistory: (code?: string, limit = 50) => get<any[]>(`/decision/history${code ? `?code=${code}` : ""}${!code ? `?limit=${limit}` : `&limit=${limit}`}`),
+  decisionStrategy: () => get<{ version: string; description: string; experimental: boolean }>("/decision/strategy"),
 };
