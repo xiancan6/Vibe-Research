@@ -267,6 +267,22 @@ class TestMCPNoTradeTools:
         assert "analyze_portfolio" in tool_names
 
 
+def test_decision_history_persists_through_shared_storage(tmp_path, monkeypatch):
+    import decision.engine as engine_module
+
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setenv("VR_DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(engine_module, "DECISION_DIR", str(tmp_path / "legacy-decisions"))
+    engine = DecisionEngine()
+    decision = engine.analyze(code="600519")
+
+    engine.save_decision(decision)
+
+    assert engine.load_decision_history(code="600519")[0].code == "600519"
+    assert (tmp_path / "decisions" / "stock_decisions").exists()
+    assert not (tmp_path / "legacy-decisions" / "stock_decisions").exists()
+
+
 class TestFactorEvidence:
     """验证因子证据必须有真实数据支撑。"""
 

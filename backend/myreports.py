@@ -22,6 +22,8 @@ import time
 import uuid
 from pathlib import Path
 
+from storage import FileStorage, get_storage
+
 _OLD_DEFAULT_DIR = Path(__file__).resolve().parent / ".cache" / "myreports"  # ≤v0.1.1 旧位置
 _DATA_DIR = Path(os.environ.get("VR_DATA_DIR") or Path.home() / ".vibe-research")
 _DEFAULT_DIR = _DATA_DIR / "myreports"
@@ -45,7 +47,8 @@ def _migrate_legacy() -> None:
         print(f"[vibe-research] 研报数据迁移失败（旧数据仍在 {_OLD_DEFAULT_DIR}）: {e}", file=sys.stderr)
 
 
-_migrate_legacy()
+if not os.environ.get("DATABASE_URL", "").strip():
+    _migrate_legacy()
 _LOCK = threading.Lock()  # 索引读-改-写串行化（与 portfolio.py 同款），防并发上传/删除互相覆盖
 
 MAX_BYTES = 25 * 1024 * 1024  # 单文件上限 25MB
@@ -78,14 +81,14 @@ def _ensure_dir() -> None:
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
 
 
+def _storage():
+    if os.environ.get("DATABASE_URL", "").strip():
+        return get_storage()
+    return FileStorage(REPORTS_DIR.parent, reports_dir=REPORTS_DIR)
+
+
 def _load_index() -> list[dict]:
-    if not _INDEX.exists():
-        return []
-    try:
-        data = json.loads(_INDEX.read_text("utf-8"))
-        return data if isinstance(data, list) else []
-    except (json.JSONDecodeError, OSError):
-        return []
+    return _storage().list_reports()
 
 
 def _save_index(items: list[dict]) -> None:
@@ -112,7 +115,7 @@ def _sanitize_name(name: str) -> str:
 
 def list_reports() -> list[dict]:
     """按上传时间倒序返回元数据列表。"""
-    return sorted(_load_index(), key=lambda r: r.get("ts", 0), reverse=True)
+    return _storage().list_reports()
 
 
 def save_report(name: str, content_b64: str) -> dict:
@@ -138,9 +141,7 @@ def save_report(name: str, content_b64: str) -> dict:
     if len(blob) > MAX_BYTES:
         raise ReportError(f"文件过大（{len(blob) // 1024 // 1024}MB），上限 {MAX_BYTES // 1024 // 1024}MB")
 
-    _ensure_dir()
     rid = uuid.uuid4().hex
-    (REPORTS_DIR / f"{rid}{ext}").write_bytes(blob)
     meta = {
         "id": rid,
         "name": fname,
@@ -150,10 +151,13 @@ def save_report(name: str, content_b64: str) -> dict:
         "ts": int(time.time() * 1000),
     }
     with _LOCK:
-        items = _load_index()
-        items.append(meta)
-        _save_index(items)
+        _storage().save_report(meta, blob)
     return meta
+
+
+def get_report(rid: str) -> tuple[bytes, str] | None:
+    """按 id 取原始二进制和文件名；本地与 PostgreSQL 返回相同结构。"""
+    return _storage().get_report(rid)
 
 
 def report_path(rid: str) -> tuple[Path, str] | None:
@@ -168,14 +172,4 @@ def report_path(rid: str) -> tuple[Path, str] | None:
 def delete_report(rid: str) -> bool:
     """删文件 + 移除索引条目。删成功（或本就不在）返回是否命中。"""
     with _LOCK:
-        items = _load_index()
-        hit = next((r for r in items if r.get("id") == rid), None)
-        if hit is None:
-            return False
-        fp = REPORTS_DIR / f"{rid}{hit.get('ext', '')}"
-        try:
-            fp.unlink(missing_ok=True)
-        except OSError:
-            pass
-        _save_index([r for r in items if r.get("id") != rid])
-    return True
+        return _storage().delete_report(rid)

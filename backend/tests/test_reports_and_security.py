@@ -41,6 +41,17 @@ def test_report_roundtrip_and_delete():
     assert client.get(f"/api/myreports/file/{rid}").status_code == 404
 
 
+def test_report_storage_returns_file_bytes(tmp_path, monkeypatch):
+    reports_dir = tmp_path / "reports"
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setattr(mr, "REPORTS_DIR", reports_dir)
+    monkeypatch.setattr(mr, "_INDEX", reports_dir / "index.json")
+
+    meta = mr.save_report("research.pdf", _B64)
+
+    assert mr.get_report(meta["id"]) == (b"%PDF-1.4 test", "research.pdf")
+
+
 def test_report_illegal_type_400():
     r = client.post("/api/myreports", json={"name": "x.exe", "content_b64": _B64})
     assert r.status_code == 400

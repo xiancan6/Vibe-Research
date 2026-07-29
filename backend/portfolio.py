@@ -20,6 +20,7 @@ import time
 from datetime import datetime, timezone, timedelta
 
 import astock
+from storage import FileStorage, get_storage
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 _OLD_PF_FILE = os.path.join(HERE, ".cache", "portfolio.json")  # ≤v0.1.1 旧位置
@@ -43,28 +44,28 @@ def _migrate_legacy() -> None:
         print(f"[vibe-research] 持仓数据迁移失败（旧数据仍在 {_OLD_PF_FILE}）: {e}", file=sys.stderr)
 
 
-_migrate_legacy()
+if not os.environ.get("DATABASE_URL", "").strip():
+    _migrate_legacy()
 
 
 def _now() -> str:
     return datetime.now(BEIJING).strftime("%Y-%m-%d %H:%M")
 
 
+def _storage():
+    if os.environ.get("DATABASE_URL", "").strip():
+        return get_storage()
+    return FileStorage(CACHE_DIR)
+
+
 def _load() -> dict:
-    try:
-        with open(PF_FILE, encoding="utf-8") as f:
-            return json.load(f)
-    except (FileNotFoundError, json.JSONDecodeError):
-        return {"holdings": [], "last_refresh": None}
+    default = {"holdings": [], "last_refresh": None}
+    value = _storage().get_document("portfolio", default)
+    return value if isinstance(value, dict) else default
 
 
 def _save(d: dict) -> None:
-    # 先写临时文件再原子改名：并发读若撞上写中途的半截 JSON，会被 _load 静默当成空持仓
-    os.makedirs(CACHE_DIR, exist_ok=True)
-    tmp = PF_FILE + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(d, f, ensure_ascii=False)
-    os.replace(tmp, PF_FILE)
+    _storage().put_document("portfolio", d)
 
 
 def add_holding(code: str, shares: float, cost: float) -> dict:

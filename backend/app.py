@@ -10,11 +10,13 @@
 from __future__ import annotations
 
 import json
+import mimetypes
 import os
+from urllib.parse import quote as urlquote
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel
 
 import astock
@@ -27,6 +29,7 @@ import portfolio as pf
 import market
 import myreports as mr
 import reflection as reflect_layer
+from storage import get_storage
 
 # 决策引擎（只读投研，不含任何交易功能）
 from decision import DecisionEngine, CandidateScanner, explain_decision
@@ -50,7 +53,7 @@ _ORIGINS = [o.strip() for o in os.environ.get("VR_ALLOW_ORIGINS", "*").split(","
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_ORIGINS,
-    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
 
@@ -250,16 +253,76 @@ def myreports_upload(r: ReportIn):
 @app.get("/api/myreports/file/{rid}")
 def myreports_file(rid: str):
     """下载/预览某份研报原文件。"""
-    hit = mr.report_path(rid)
+    hit = mr.get_report(rid)
     if not hit:
         raise HTTPException(404, "研报不存在")
-    path, name = hit
-    return FileResponse(str(path), filename=name)
+    blob, name = hit
+    return Response(
+        content=blob,
+        media_type=mimetypes.guess_type(name)[0] or "application/octet-stream",
+        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{urlquote(name)}"},
+    )
 
 
 @app.delete("/api/myreports/{rid}")
 def myreports_delete(rid: str):
     return {"data": {"ok": mr.delete_report(rid)}}
+
+
+class UserDataIn(BaseModel):
+    data: object
+
+
+_USER_DATA_KINDS = {"watchlist", "notes"}
+
+
+def _validate_user_data(kind: str, value: object) -> list:
+    if kind not in _USER_DATA_KINDS:
+        raise HTTPException(404, "数据类型不存在")
+    if not isinstance(value, list):
+        raise HTTPException(400, "data 必须是数组")
+
+    if kind == "watchlist":
+        codes: list[str] = []
+        seen: set[str] = set()
+        for code in value:
+            if not isinstance(code, str) or not code.isdigit() or len(code) != 6:
+                raise HTTPException(400, "自选股必须是 6 位数字代码")
+            if code not in seen:
+                seen.add(code)
+                codes.append(code)
+        return codes
+
+    if len(value) > 200:
+        raise HTTPException(400, "研究记录最多保留 200 条")
+    notes: list[dict] = []
+    seen_ids: set[str] = set()
+    required = ("id", "kind", "title", "content")
+    for note in value:
+        if not isinstance(note, dict) or any(not isinstance(note.get(field), str) for field in required):
+            raise HTTPException(400, "研究记录格式无效")
+        timestamp = note.get("ts")
+        if isinstance(timestamp, bool) or not isinstance(timestamp, (int, float)):
+            raise HTTPException(400, "研究记录时间无效")
+        if not note["id"] or note["id"] in seen_ids:
+            raise HTTPException(400, "研究记录 id 无效或重复")
+        seen_ids.add(note["id"])
+        notes.append({field: note[field] for field in required} | {"ts": timestamp})
+    return notes
+
+
+@app.get("/api/user-data/{kind}")
+def user_data_get(kind: str):
+    if kind not in _USER_DATA_KINDS:
+        raise HTTPException(404, "数据类型不存在")
+    return {"data": get_storage().get_document(kind, [])}
+
+
+@app.put("/api/user-data/{kind}")
+def user_data_put(kind: str, payload: UserDataIn):
+    data = _validate_user_data(kind, payload.data)
+    get_storage().put_document(kind, data)
+    return {"data": data}
 
 
 class CloseIn(BaseModel):

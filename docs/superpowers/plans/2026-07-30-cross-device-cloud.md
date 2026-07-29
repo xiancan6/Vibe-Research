@@ -161,7 +161,7 @@ git commit -m "feat: add portable cloud storage boundary"
 - Consumes: `storage.get_storage()`.
 - Produces: unchanged portfolio/report/decision API payloads and authenticated `GET`/`PUT /api/user-data/{kind}` for `watchlist` and `notes` only.
 
-- [ ] **Step 1: Write failing portfolio persistence tests against a temporary `VR_DATA_DIR`**
+- [x] **Step 1: Write failing portfolio persistence tests against a temporary `VR_DATA_DIR`**
 
 ```python
 def test_portfolio_persists_through_storage(tmp_path, monkeypatch):
@@ -170,17 +170,17 @@ def test_portfolio_persists_through_storage(tmp_path, monkeypatch):
     assert pf.get_portfolio()["holdings"][0]["shares"] == 100
 ```
 
-- [ ] **Step 2: Run the focused test and confirm red after it is changed to expect storage behavior**
+- [x] **Step 2: Run the focused test and confirm red after it is changed to expect storage behavior**
 
 Run: `C:\Users\Administrator\AppData\Local\Programs\Python\Python311\python.exe -m pytest tests/test_fixes.py::test_portfolio_persists_through_storage -q`
 
 Expected: FAIL before `portfolio.py` delegates to `get_storage()`.
 
-- [ ] **Step 3: Adapt `portfolio.py`, `myreports.py`, and `DecisionEngine`**
+- [x] **Step 3: Adapt `portfolio.py`, `myreports.py`, and `DecisionEngine`**
 
 Use document key `portfolio` for holdings/closed data; keep local legacy migration when no database is configured. Replace `report_path` consumption with a `get_report` payload so `app.py` returns a `Response` from bytes in either mode. Save and load decisions through `Storage` while retaining the `StockDecision` public model.
 
-- [ ] **Step 4: Write failing API tests for the shared user-data contract**
+- [x] **Step 4: Write failing API tests for the shared user-data contract**
 
 ```python
 def test_user_data_rejects_unknown_kind(client):
@@ -191,11 +191,11 @@ def test_user_data_round_trips_watchlist(client):
     assert client.get("/api/user-data/watchlist").json()["data"] == ["600519"]
 ```
 
-- [ ] **Step 5: Implement the two endpoint methods and value validation**
+- [x] **Step 5: Implement the two endpoint methods and value validation**
 
 Accept only a deduplicated list of six-digit codes for `watchlist`; accept only a list of note objects containing string `id`, `kind`, `title`, `content` and numeric `ts`, capped at 200 records. Return HTTP 400 for malformed payloads and HTTP 404 for any other kind.
 
-- [ ] **Step 6: Verify the domain and API behavior**
+- [x] **Step 6: Verify the domain and API behavior**
 
 Run:
 
@@ -206,7 +206,7 @@ C:\Users\Administrator\AppData\Local\Programs\Python\Python311\python.exe -m pyt
 
 Expected: original local behavior remains intact and new shared-data behavior passes.
 
-- [ ] **Step 7: Commit domain persistence**
+- [x] **Step 7: Commit domain persistence**
 
 ```bash
 git add backend/portfolio.py backend/myreports.py backend/decision/engine.py backend/app.py backend/tests

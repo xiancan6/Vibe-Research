@@ -70,9 +70,9 @@ def _atomic_write_json(path: Path, value: Any) -> None:
 class FileStorage:
     """Atomic JSON/file persistence under a caller-controlled directory."""
 
-    def __init__(self, data_dir: Path | str):
+    def __init__(self, data_dir: Path | str, reports_dir: Path | str | None = None):
         self.data_dir = Path(data_dir).expanduser()
-        self.reports_dir = self.data_dir / "myreports"
+        self.reports_dir = Path(reports_dir).expanduser() if reports_dir else self.data_dir / "myreports"
         self.decisions_dir = self.data_dir / "decisions" / "stock_decisions"
 
     def _document_path(self, key: str) -> Path:
@@ -205,30 +205,38 @@ class PostgresStorage:
 
     @staticmethod
     def _ensure_schema(cursor: Any) -> None:
-        cursor.execute(
+        statements = (
             """
             CREATE TABLE IF NOT EXISTS vr_documents (
                 document_key TEXT PRIMARY KEY,
                 value JSONB NOT NULL,
                 updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-            );
+            )
+            """,
+            """
             CREATE TABLE IF NOT EXISTS vr_reports (
                 report_id TEXT PRIMARY KEY,
                 original_name TEXT NOT NULL,
                 metadata JSONB NOT NULL,
                 content BYTEA NOT NULL,
                 created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-            );
+            )
+            """,
+            """
             CREATE TABLE IF NOT EXISTS vr_decisions (
                 decision_id TEXT PRIMARY KEY,
                 code TEXT NOT NULL,
                 saved_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                 payload JSONB NOT NULL
-            );
-            CREATE INDEX IF NOT EXISTS vr_decisions_code_saved_at_idx
-                ON vr_decisions (code, saved_at DESC);
+            )
+            """,
             """
+            CREATE INDEX IF NOT EXISTS vr_decisions_code_saved_at_idx
+                ON vr_decisions (code, saved_at DESC)
+            """,
         )
+        for statement in statements:
+            cursor.execute(statement)
 
     def _run(self, operation):
         with self._connect() as connection:

@@ -19,6 +19,7 @@ from .models import (
 )
 from .factors import FactorCalculator
 from .rules import RuleEngine
+from storage import FileStorage, get_storage
 
 BEIJING = timezone(timedelta(hours=8))
 
@@ -27,6 +28,12 @@ DECISION_DIR = os.environ.get(
     "VR_DECISION_DIR",
     os.path.join(os.path.expanduser("~"), ".vibe-research", "decisions"),
 )
+
+
+def _storage():
+    if os.environ.get("DATABASE_URL", "").strip():
+        return get_storage()
+    return FileStorage(Path(DECISION_DIR).parent)
 
 
 class DecisionEngine:
@@ -170,50 +177,30 @@ class DecisionEngine:
 
     def save_decision(self, decision: StockDecision) -> str:
         """保存决策记录到磁盘。"""
-        run_dir = os.path.join(DECISION_DIR, "stock_decisions")
-        os.makedirs(run_dir, exist_ok=True)
-        path = os.path.join(run_dir, f"{decision.code}_{decision.created_at.replace(':', '-')}.json")
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(decision.to_dict(), f, ensure_ascii=False, indent=2)
-        return path
+        return _storage().save_decision(decision.to_dict())
 
     def save_run(self, run: DecisionRun) -> str:
         """保存一次完整运行记录。"""
-        os.makedirs(DECISION_DIR, exist_ok=True)
-        path = os.path.join(DECISION_DIR, f"run_{run.run_id}.json")
-        with open(path, "w", encoding="utf-8") as f:
-            data = {
-                "run_id": run.run_id,
-                "strategy_version": run.strategy_version,
-                "created_at": run.created_at,
-                "decisions": [d.to_dict() for d in run.stock_decisions],
-                "portfolio_snapshot": run.portfolio_snapshot,
-            }
-            json.dump(data, f, ensure_ascii=False, indent=2)
-        return path
+        data = {
+            "run_id": run.run_id,
+            "strategy_version": run.strategy_version,
+            "created_at": run.created_at,
+            "decisions": [d.to_dict() for d in run.stock_decisions],
+            "portfolio_snapshot": run.portfolio_snapshot,
+        }
+        _storage().put_document(f"run_{run.run_id}", data)
+        return run.run_id
 
     def load_decision_history(
         self, code: str | None = None,
         limit: int = 50,
     ) -> list[StockDecision]:
         """加载历史决策记录。"""
-        run_dir = os.path.join(DECISION_DIR, "stock_decisions")
-        if not os.path.isdir(run_dir):
-            return []
-
-        files = sorted(
-            Path(run_dir).glob("*.json"),
-            key=os.path.getmtime, reverse=True,
-        )[:limit]
-
         results = []
-        for f in files:
+        for data in _storage().load_decisions(code, limit):
             try:
-                with open(f, encoding="utf-8") as fp:
-                    data = json.load(fp)
                 d = StockDecision(**data)
-                if code is None or d.code == code:
-                    results.append(d)
+                results.append(d)
             except Exception:
                 continue
         return results

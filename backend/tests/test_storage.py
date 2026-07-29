@@ -67,5 +67,7 @@ def test_postgres_storage_initializes_schema_before_a_document_write(monkeypatch
 
     PostgresStorage("postgresql://example.invalid/vibe").put_document("watchlist", ["600519"])
 
-    assert "CREATE TABLE IF NOT EXISTS vr_documents" in connection.cursor_instance.calls[0][0]
-    assert "INSERT INTO vr_documents" in connection.cursor_instance.calls[1][0]
+    schema_calls = [query for query, _ in connection.cursor_instance.calls if "CREATE" in query]
+    assert len(schema_calls) == 4
+    assert all(query.count("CREATE") == 1 for query in schema_calls)
+    assert "INSERT INTO vr_documents" in connection.cursor_instance.calls[-1][0]

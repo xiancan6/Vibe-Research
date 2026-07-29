@@ -62,6 +62,24 @@ def test_portfolio_crud_roundtrip(tmp_pf):
     assert client.post("/api/portfolio/refresh").status_code == 200
 
 
+def test_portfolio_persists_through_storage(tmp_path, monkeypatch):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setenv("VR_DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(pf, "CACHE_DIR", str(tmp_path))
+    monkeypatch.setattr(pf, "PF_FILE", str(tmp_path / "legacy-portfolio.json"))
+    monkeypatch.setattr(
+        astock,
+        "tencent_quote",
+        lambda codes: {code: {"name": code, "price": 10.0} for code in codes},
+    )
+
+    result = pf.add_holding("600519", 100, 10)
+
+    assert result["holdings"][0]["code"] == "600519"
+    assert (tmp_path / "portfolio.json").exists()
+    assert not (tmp_path / "legacy-portfolio.json").exists()
+
+
 def test_portfolio_add_validation(tmp_pf):
     assert client.post("/api/portfolio/holding", json={"code": "abc", "shares": 1, "cost": 1}).status_code == 400
     assert client.post("/api/portfolio/holding", json={"code": "600519", "shares": 0, "cost": 1}).status_code == 400
