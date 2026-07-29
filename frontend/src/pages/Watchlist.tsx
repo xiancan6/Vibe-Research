@@ -1,10 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Plus, X, RefreshCw, Star } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Disclaimer } from "@/components/ui/Disclaimer";
 import { AskAiButton } from "@/components/ui/AskAiButton";
-import { loadWatch, saveWatch, addCodes } from "@/lib/watchlist";
+import { loadCloudWatch, loadWatch, saveWatch, addCodes } from "@/lib/watchlist";
 import { useLiveQuotes, isTradingHours } from "@/hooks/useLiveQuotes";
 import { cn } from "@/lib/utils";
 
@@ -38,6 +38,16 @@ export function Watchlist() {
   const [hint, setHint] = useState<string | null>(null);
   // 实时行情默认**关闭**——开着会持续请求，让用户自己决定要不要开。
   const [live, setLive] = useState(loadLive);
+
+  useEffect(() => {
+    let active = true;
+    void loadCloudWatch().then((remote) => {
+      if (active && remote) setCodes(remote);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const { quotes, loading, updatedAt, polling, error, refresh } = useLiveQuotes(codes, live);
 
@@ -83,7 +93,7 @@ export function Watchlist() {
     <div>
       <PageHeader
         title="自选股"
-        subtitle="批量添加、一屏总览你关注的标的。数据只存本地、不上传。"
+        subtitle="批量添加、一屏总览你关注的标的。保存到你的 Vibe 数据库，可在设备间同步。"
         actions={
           <div className="flex items-center gap-2">
             <button

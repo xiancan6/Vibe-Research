@@ -51,7 +51,7 @@ export async function downloadReport(id: string, name: string): Promise<void> {
   URL.revokeObjectURL(url);
 }
 
-async function request<T>(path: string, method: "GET" | "POST" | "DELETE" = "GET", body?: unknown): Promise<T> {
+async function request<T>(path: string, method: "GET" | "POST" | "PUT" | "DELETE" = "GET", body?: unknown): Promise<T> {
   let resp: Response;
   const headers: Record<string, string> = { ...authHeaders() };
   const opts: RequestInit = { method };
@@ -272,6 +272,9 @@ export const api = {
   uploadReport: (name: string, contentB64: string) =>
     request<MyReport>("/myreports", "POST", { name, content_b64: contentB64 }),
   deleteReport: (id: string) => request<{ ok: boolean }>(`/myreports/${id}`, "DELETE"),
+  userData: <T>(kind: "watchlist" | "notes") => get<T>(`/user-data/${kind}`),
+  saveUserData: <T>(kind: "watchlist" | "notes", data: T) =>
+    request<T>(`/user-data/${kind}`, "PUT", { data }),
   // ---- 决策引擎（只读投研）----
   portfolioSync: () => request<{ success: boolean; entry_count: number; error?: string; synced_at: string }>("/portfolio/sync", "POST"),
   portfolioSyncStatus: () => get<{ last_sync_time: string | null; source: string | null; entry_count: number; stale: boolean }>("/portfolio/sync-status"),

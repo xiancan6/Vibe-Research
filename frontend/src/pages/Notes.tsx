@@ -1,11 +1,11 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Trash2, ChevronDown, ChevronRight, NotebookPen, ScanSearch, Save } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Disclaimer } from "@/components/ui/Disclaimer";
-import { loadNotes, deleteNote, clearNotes, addNote, type Note } from "@/lib/notes";
+import { loadCloudNotes, loadNotes, deleteNote, clearNotes, addNote, type Note } from "@/lib/notes";
 import { reflectStream } from "@/lib/agents";
 import { ApiError } from "@/lib/api";
 
@@ -27,6 +27,16 @@ export function Notes() {
   const [reflecting, setReflecting] = useState(false);
   const [reflectSaved, setReflectSaved] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void loadCloudNotes().then((remote) => {
+      if (active && remote) setNotes(remote);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   async function runReflect(n: Note) {
     abortRef.current?.abort();
@@ -58,7 +68,7 @@ export function Notes() {
     <div>
       <PageHeader
         title="研究记录"
-        subtitle="把 AI 复盘 / 要点 / 问答沉淀在本地，随时回看。数据只存本地、不上传。"
+        subtitle="把 AI 复盘 / 要点 / 问答沉淀下来，保存到你的 Vibe 数据库并在设备间同步。"
         actions={notes.length > 0 && (
           <button onClick={() => { if (confirm("清空所有研究记录？")) { clearNotes(); setNotes([]); } }}
             className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm text-muted-foreground hover:text-destructive">

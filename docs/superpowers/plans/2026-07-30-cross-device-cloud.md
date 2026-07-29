@@ -228,7 +228,7 @@ git commit -m "feat: persist Vibe data across devices"
 - Consumes: `/api/user-data/watchlist`, `/api/user-data/notes`, existing access-key header helper.
 - Produces: a desktop sidebar at `md+`, mobile drawer below `md`, and asynchronous best-effort cloud synchronization that preserves browser-local fallback.
 
-- [ ] **Step 1: Write the intended front-end behavior as compile-checked type contracts**
+- [x] **Step 1: Write the intended front-end behavior as compile-checked type contracts**
 
 Add API client signatures:
 
@@ -239,25 +239,25 @@ saveUserData: <T>(kind: "watchlist" | "notes", data: T) => request<T>(`/user-dat
 
 Then run `npm.cmd run build` and confirm it fails because `PUT` is not currently accepted by the request method type.
 
-- [ ] **Step 2: Implement the smallest typed request extension**
+- [x] **Step 2: Implement the smallest typed request extension**
 
 Extend the request method union with `"PUT"`; preserve auth headers and error handling. Run `npm.cmd run build` again and confirm it moves past this API contract.
 
-- [ ] **Step 3: Add best-effort watchlist and note cloud synchronization**
+- [x] **Step 3: Add best-effort watchlist and note cloud synchronization**
 
 Keep `localStorage` as an immediate cache. On page mount, fetch remote data and replace local state only when a valid remote payload arrives. After add/delete/clear, update local storage first, then fire-and-forget the corresponding API save while ignoring network errors. Do not sync LLM settings or live-quote toggle.
 
-- [ ] **Step 4: Implement the mobile navigation boundary**
+- [x] **Step 4: Implement the mobile navigation boundary**
 
 At `<md`, hide the fixed desktop aside, show a compact top bar, and open the existing nav in a fixed overlay drawer. Close it on route change and when the backdrop is clicked. Use `px-3 py-4` for mobile main content and retain the current desktop `px-6 py-6` from `sm` upward.
 
-- [ ] **Step 5: Verify type/build behavior**
+- [x] **Step 5: Verify type/build behavior**
 
 Run: `npm.cmd run build`
 
 Expected: TypeScript exits 0 and `frontend/dist` contains `index.html` and assets.
 
-- [ ] **Step 6: Commit mobile and synchronization work**
+- [x] **Step 6: Commit mobile and synchronization work**
 
 ```bash
 git add frontend/src

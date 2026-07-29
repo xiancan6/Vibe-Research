@@ -1,35 +1,82 @@
-// 关注股票（自选股）—— 只存本地 localStorage，不上传、不进仓库。
-// 行情复用 /api/quote；复盘时把关注股行情一并喂给用户自己的 AI。
+import { api } from "@/lib/api";
 
 const KEY = "vr-watchlist";
+const CLOUD_READY_KEY = "vr-watchlist-cloud-ready";
+
+const isCode = (value: unknown): value is string => typeof value === "string" && /^\d{6}$/.test(value);
+
+function normalizeCodes(value: unknown): string[] | null {
+  if (!Array.isArray(value) || !value.every(isCode)) return null;
+  return Array.from(new Set(value));
+}
+
+function writeLocal(codes: string[]) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(codes));
+  } catch {
+    /* Keep the current page usable if local storage is unavailable. */
+  }
+}
+
+function cloudReady(): boolean {
+  try {
+    return localStorage.getItem(CLOUD_READY_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function markCloudReady() {
+  try {
+    localStorage.setItem(CLOUD_READY_KEY, "1");
+  } catch {
+    /* Best effort only. */
+  }
+}
+
+function syncWatch(codes: string[]) {
+  void api.saveUserData("watchlist", codes).then(markCloudReady).catch(() => {});
+}
 
 export function loadWatch(): string[] {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) || "[]");
-    return Array.isArray(v) ? v.filter((c) => /^\d{6}$/.test(c)) : [];
+    return normalizeCodes(JSON.parse(localStorage.getItem(KEY) || "[]")) || [];
   } catch {
     return [];
   }
 }
 
-export function saveWatch(codes: string[]) {
-  // localStorage 在隐私模式 / 嵌入式浏览器 / 配额写满时会抛异常。
-  // 存不下就算了——自选丢失总好过整页崩掉（读取侧同样是 try/catch 兜底）。
-  try {
-    localStorage.setItem(KEY, JSON.stringify(codes));
-  } catch {
-    /* 存储不可用：本次会话内仍可正常使用，只是关掉页面后不保留 */
-  }
+export function saveWatch(codes: string[]): string[] {
+  const next = normalizeCodes(codes) || [];
+  writeLocal(next);
+  syncWatch(next);
+  return next;
 }
 
-// 从任意文本里抽取 6 位 A 股代码（逗号 / 空格 / 换行 / 顿号分隔都行，方便一次粘贴一串）。
+export async function loadCloudWatch(): Promise<string[] | null> {
+  try {
+    const remote = normalizeCodes(await api.userData<unknown>("watchlist"));
+    if (remote === null) return null;
+    const local = loadWatch();
+    if (remote.length > 0 || local.length === 0 || cloudReady()) {
+      writeLocal(remote);
+      markCloudReady();
+      return remote;
+    }
+    await api.saveUserData("watchlist", local);
+    markCloudReady();
+  } catch {
+    /* Keep the browser cache when the cloud endpoint is unavailable. */
+  }
+  return null;
+}
+
 export function parseCodes(raw: string): string[] {
   const tokens = raw.split(/[^\d]+/).filter(Boolean);
-  return Array.from(new Set(tokens.filter((t) => /^\d{6}$/.test(t))));
+  return Array.from(new Set(tokens.filter((token) => /^\d{6}$/.test(token))));
 }
 
-// 把用户输入的一串代码并入已有自选，返回去重后的新列表 + 实际新增数量。
 export function addCodes(existing: string[], raw: string): { next: string[]; added: number } {
-  const incoming = parseCodes(raw).filter((c) => !existing.includes(c));
+  const incoming = parseCodes(raw).filter((code) => !existing.includes(code));
   return { next: [...existing, ...incoming], added: incoming.length };
 }
