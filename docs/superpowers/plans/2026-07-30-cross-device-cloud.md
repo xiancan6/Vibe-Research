@@ -90,7 +90,7 @@ git commit -m "fix: restore cross-platform build baseline"
 - Consumes: `VR_DATA_DIR`, optional `DATABASE_URL`, existing report size/type validation.
 - Produces: `get_storage() -> Storage`, with `get_document(key, default)`, `put_document(key, value)`, `list_reports()`, `save_report(meta, blob)`, `get_report(report_id)`, `delete_report(report_id)`, `save_decision(payload)`, and `load_decisions(code, limit)`.
 
-- [ ] **Step 1: Write failing storage behavior tests using a temporary real filesystem**
+- [x] **Step 1: Write failing storage behavior tests using a temporary real filesystem**
 
 ```python
 def test_file_storage_round_trips_a_document(tmp_path):
@@ -104,17 +104,17 @@ def test_file_storage_round_trips_a_report(tmp_path):
     assert store.get_report("r1") == (b"pdf", "a.pdf")
 ```
 
-- [ ] **Step 2: Run the new tests and confirm red**
+- [x] **Step 2: Run the new tests and confirm red**
 
 Run: `C:\Users\Administrator\AppData\Local\Programs\Python\Python311\python.exe -m pytest tests/test_storage.py -q`
 
 Expected: FAIL with `ModuleNotFoundError: No module named 'storage'`.
 
-- [ ] **Step 3: Implement `FileStorage` and the shared storage protocol**
+- [x] **Step 3: Implement `FileStorage` and the shared storage protocol**
 
 Use atomically replaced JSON files under `VR_DATA_DIR`; keep reports under `VR_DATA_DIR/myreports`; preserve the existing 25 MB validation in `myreports.py`, not in the store. Return `(blob, original_name)` from `get_report` and `None` for a missing report.
 
-- [ ] **Step 4: Extend the failing tests for PostgreSQL selection and schema initialization**
+- [x] **Step 4: Extend the failing tests for PostgreSQL selection and schema initialization**
 
 ```python
 def test_get_storage_uses_postgres_when_database_url_is_set(monkeypatch):
@@ -122,11 +122,11 @@ def test_get_storage_uses_postgres_when_database_url_is_set(monkeypatch):
     assert isinstance(get_storage(), PostgresStorage)
 ```
 
-- [ ] **Step 5: Implement `PostgresStorage` and add psycopg**
+- [x] **Step 5: Implement `PostgresStorage` and add psycopg**
 
 Add `psycopg[binary]>=3.1` to `backend/requirements.txt`. Create idempotent tables `vr_documents`, `vr_reports`, and `vr_decisions` on first PostgreSQL use. Store JSON with `jsonb`, report bytes with `bytea`, and order decision history by its saved timestamp descending. Keep database connection details private in `DATABASE_URL`.
 
-- [ ] **Step 6: Verify storage tests and the complete offline suite**
+- [x] **Step 6: Verify storage tests and the complete offline suite**
 
 Run:
 
@@ -139,7 +139,7 @@ C:\Users\Administrator\AppData\Local\Programs\Python\Python311\python.exe -m pyt
 
 Expected: filesystem storage tests and existing local API tests pass; actual Neon integration remains deferred until credentials are supplied.
 
-- [ ] **Step 7: Commit the storage boundary**
+- [x] **Step 7: Commit the storage boundary**
 
 ```bash
 git add backend/storage.py backend/tests/test_storage.py backend/requirements.txt
