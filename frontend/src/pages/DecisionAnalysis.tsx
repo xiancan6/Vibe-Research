@@ -1,8 +1,8 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { api } from "@/lib/api";
-import { Activity, AlertTriangle, Brain, ChevronDown, ChevronRight, Database, RefreshCw, Shield, TrendingUp, Wallet, XCircle } from "lucide-react";
+import { Activity, AlertTriangle, ChevronDown, ChevronRight, RefreshCw, Shield, TrendingUp, Wallet, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface DecisionData {
@@ -203,7 +203,7 @@ export function DecisionAnalysis() {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={Brain} title="AI 决策" subtitle="基于规则引擎的确定性投研分析（实验性策略 baseline_v0_1）" />
+      <PageHeader title="AI 决策" subtitle="基于规则引擎的确定性投研分析（实验性策略 baseline_v0_1）" />
 
       <div className="flex flex-wrap items-center gap-3">
         <button onClick={handleSync} className="flex items-center gap-1.5 rounded-lg bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-primary/20">
