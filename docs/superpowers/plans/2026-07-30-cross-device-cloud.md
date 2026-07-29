@@ -275,12 +275,13 @@ git commit -m "feat: add mobile navigation and shared user data"
 - Modify: `README.md`
 - Modify: `backend/README.md`
 - Create: `backend/tests/test_cloud_runtime.py`
+- Create: `backend/tests/test_local_migration.py`
 
 **Interfaces:**
 - Consumes: `PORT`, `DATABASE_URL`, `VR_API_KEY`, `VR_DISABLE_LOCAL_SYNC`.
 - Produces: same-origin SPA serving, Docker health endpoint, Render Blueprint, and explicit one-time local data migration command.
 
-- [ ] **Step 1: Write failing FastAPI static-serving tests**
+- [x] **Step 1: Write failing FastAPI static-serving tests**
 
 ```python
 def test_spa_fallback_serves_index_when_dist_exists(tmp_path, monkeypatch):
@@ -290,21 +291,21 @@ def test_spa_fallback_serves_index_when_dist_exists(tmp_path, monkeypatch):
     assert TestClient(app).get("/decision").status_code == 200
 ```
 
-- [ ] **Step 2: Run the focused test and confirm red**
+- [x] **Step 2: Run the focused test and confirm red**
 
 Run: `C:\Users\Administrator\AppData\Local\Programs\Python\Python311\python.exe -m pytest tests/test_cloud_runtime.py::test_spa_fallback_serves_index_when_dist_exists -q`
 
 Expected: FAIL because the current app does not serve a built frontend.
 
-- [ ] **Step 3: Refactor app creation and add SPA mounting**
+- [x] **Step 3: Expose the configured app and add SPA fallback**
 
-Expose `build_app()` returning the configured FastAPI instance. Add API routes before the static-file mount and add a final non-API fallback to `index.html`. Keep module-level `app = build_app()` for existing Uvicorn startup. When `VR_DISABLE_LOCAL_SYNC=1`, do not start the Windows portfolio sync scheduler.
+Expose `build_app()` returning the configured FastAPI instance. Add a final non-API fallback to `index.html` after the API routes, while keeping the module-level `app` for existing Uvicorn startup. When `VR_DISABLE_LOCAL_SYNC=1`, do not start the Windows portfolio sync scheduler.
 
-- [ ] **Step 4: Add container and Blueprint files**
+- [x] **Step 4: Add container and Blueprint files**
 
 Use a Node 22 build stage to run `npm ci` and `npm run build`; copy `frontend/dist` into the Python 3.11 runtime. Set `CMD ["sh", "-c", "uvicorn app:app --host 0.0.0.0 --port ${PORT:-10000}"]`. Define one `web` service in `render.yaml` using `runtime: docker`, `plan: free`, `healthCheckPath: /api/health`, `VR_DISABLE_LOCAL_SYNC: "1"`, and `sync: false` for `DATABASE_URL` and `VR_API_KEY`.
 
-- [ ] **Step 5: Add an explicit local migration script**
+- [x] **Step 5: Add an explicit local migration script**
 
 `migrate_local_data.py` must require `DATABASE_URL`, read the local FileStorage source, copy documents/reports/decisions to Postgres, print count totals, and never delete the local source. Test its dry-run count calculation with a temporary FileStorage fixture.
 

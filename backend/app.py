@@ -12,11 +12,12 @@ from __future__ import annotations
 import json
 import mimetypes
 import os
+from pathlib import Path
 from urllib.parse import quote as urlquote
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel
 
 import astock
@@ -33,17 +34,21 @@ from storage import get_storage
 
 # 决策引擎（只读投研，不含任何交易功能）
 from decision import DecisionEngine, CandidateScanner, explain_decision
-from portfolio_sources.sync_scheduler import sync_now, get_last_sync
+from portfolio_sources.sync_scheduler import sync_now, get_last_sync, start_sync_scheduler
 from portfolio_sources.normalizer import load_sync_meta
 
 app = FastAPI(title="Vibe-Research API", version="0.2.3")
 
+
+def _local_sync_disabled() -> bool:
+    return os.environ.get("VR_DISABLE_LOCAL_SYNC", "").strip().lower() in {"1", "true", "yes"}
+
 # 每半小时后台刷新持仓数据
 pf.start_scheduler(1800)
 
-# 启动持仓同步调度器（同花顺只读同步）
-from portfolio_sources.sync_scheduler import start_sync_scheduler
-start_sync_scheduler()
+# 启动持仓同步调度器（同花顺只读同步）。云端 Linux 没有本机同花顺数据，禁止启动。
+if not _local_sync_disabled():
+    start_sync_scheduler()
 
 _DECISION_ENGINE = DecisionEngine()
 
@@ -747,6 +752,8 @@ class CodeIn(BaseModel):
 @app.post("/api/portfolio/sync")
 def portfolio_sync():
     """从同花顺只读同步持仓（不提供买入、卖出、撤单功能）。"""
+    if _local_sync_disabled():
+        raise HTTPException(503, "云端部署无法读取本机同花顺；请手动录入持仓或在本地服务同步。")
     result = sync_now()
     return {
         "success": result.success,
@@ -862,3 +869,34 @@ def decision_strategy():
             "experimental": sv.experimental,
         }
     }
+
+
+def _frontend_dist() -> Path:
+    configured = os.environ.get("VR_FRONTEND_DIST", "").strip()
+    return Path(configured) if configured else Path(__file__).resolve().parent / "static"
+
+
+@app.get("/{full_path:path}", include_in_schema=False)
+def frontend_fallback(full_path: str):
+    """Serve the built SPA after all API routes have had a chance to match."""
+    if full_path.startswith("api/"):
+        raise HTTPException(404, "API endpoint not found")
+
+    dist = _frontend_dist()
+    index = dist / "index.html"
+    if not index.is_file():
+        raise HTTPException(404, "Frontend build not found")
+
+    candidate = (dist / full_path).resolve()
+    try:
+        candidate.relative_to(dist.resolve())
+    except ValueError:
+        raise HTTPException(404, "Frontend asset not found") from None
+    if full_path and candidate.is_file():
+        return FileResponse(str(candidate))
+    return FileResponse(str(index))
+
+
+def build_app() -> FastAPI:
+    """Expose the configured application for runtime and cloud integration tests."""
+    return app

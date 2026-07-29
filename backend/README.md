@@ -1,5 +1,23 @@
 # Vibe-Research Backend
 
+## Cloud runtime
+
+The Docker image builds the React application and serves it from this FastAPI process. Set these variables only in the hosting provider's secret-variable UI:
+
+- `DATABASE_URL`: Neon PostgreSQL connection string.
+- `VR_API_KEY`: bearer key required for every `/api/*` route except `/api/health`.
+- `VR_DISABLE_LOCAL_SYNC=1`: required for cloud deployments; disables the Windows Tonghuashun sync scheduler.
+- `VR_FRONTEND_DIST=/app/frontend-dist`: set by the Docker image.
+
+Run a local container check from the repository root:
+
+```bash
+docker build -t vibe-research:local .
+docker run --rm -e PORT=10000 -e VR_DISABLE_LOCAL_SYNC=1 -p 10000:10000 vibe-research:local
+```
+
+Then verify `http://127.0.0.1:10000/api/health` and `http://127.0.0.1:10000/decision`. The latter must return the SPA, not a JSON 404.
+
 A股数据层 + 可插拔 AI 层。全部只读、无状态；不预置任何标的、不推荐、不预测。
 
 ## 安装

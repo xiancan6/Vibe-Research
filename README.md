@@ -274,3 +274,29 @@ Vibe-Research 用到的数据 / 工具，来自同一套自研开源体系（都
 ## License
 
 MIT
+
+## 跨设备免费部署
+
+仓库自带 `render.yaml`：选择 Render 的 **Free** Web Service，并使用 Neon 的 **Free** PostgreSQL，即可得到一个 HTTPS 地址；电脑关机后，手机和电脑都访问同一个地址。不要选择付费套餐、试用转付费或填写支付信息。
+
+1. 将本分支推送到你的 GitHub 仓库。
+2. 在 Neon 创建 Free PostgreSQL 项目，复制连接串；不要把它写入代码、Git 或聊天。
+3. 在 Render 用仓库的 Blueprint 创建服务，保持 `plan: free`，在 Render 的 Secret 环境变量界面填写：
+   - `DATABASE_URL`：Neon 连接串
+   - `VR_API_KEY`：自己生成的一串访问密钥
+4. Render 给出 `https://…onrender.com` 地址后，在每台设备打开该地址，并在「接入 AI」页面填写相同的 `VR_API_KEY`。
+
+Free 服务空闲后会休眠，首次访问可能需要约一分钟恢复；这是免费层的正常行为。本项目不配置付费保活服务。
+
+### 一次性迁移本机数据
+
+先在本机确认数量，再复制；脚本只复制，绝不删除原始数据：
+
+```powershell
+cd backend
+$env:DATABASE_URL = '<仅在当前终端设置的 Neon 连接串>'
+python .\migrate_local_data.py --dry-run
+python .\migrate_local_data.py
+```
+
+持仓、已清仓记录、研报、决策历史、自选股和研究记录会进入你的数据库。模型 API Key、主题和侧栏偏好仍只留在各设备浏览器；云端也不会读取或控制 Windows 上的同花顺。

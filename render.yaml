@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: vibe-research
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: VR_DISABLE_LOCAL_SYNC
+        value: "1"
+      - key: DATABASE_URL
+        sync: false
+      - key: VR_API_KEY
+        sync: false
