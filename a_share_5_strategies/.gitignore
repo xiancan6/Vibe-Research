@@ -1,0 +1,8 @@
+__pycache__/
+data/
+accounts/
+logs/
+reports/日报/
+reports/backtest_accounts/
+本机设置.json
+每日运行.bat
