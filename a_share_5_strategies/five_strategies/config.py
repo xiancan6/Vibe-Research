@@ -46,11 +46,14 @@ SHORT_UNIVERSE = "all"            # "all"=全市场；也可改成 "index" 用�
 
 # 行情：前复权日线（信号与成交都用前复权价，近似处理分红除权）
 PRICE_ADJUST = "qfq"
+HIST_SOURCE = "auto"              # auto=东方财富优先、限流时自动改用腾讯；也可固定 "em" 或 "tx"
 HISTORY_CALENDAR_DAYS = 560       # 每只股票至少回看这么多自然日（够算 250 日线+12个月涨幅）
 DOWNLOAD_THREADS = 8              # 下载并发
 DOWNLOAD_RETRY = 3
 DOWNLOAD_SLEEP = 0.05             # 每次请求后的间隔（秒），被限流时调大
 FIN_CACHE_DAYS = 7                # 财报缓存几天后刷新
+FIN_PERIODS = 20                  # 财报只取最近 20 个报告期（5 年），够算 3 年 EPS 增长和单季同比
+FIN_THREADS = 12                  # 财报下载并发
 
 # ============================================================
 # 策略 1：尾盘选股法（短线）
