@@ -286,7 +286,7 @@ class AkshareSource:
             df = pd.DataFrame([dict(date=r[0], open=float(r[1]), close=float(r[2]), high=float(r[3]), low=float(r[4]))
                                for r in rows])
         df["date"] = pd.to_datetime(df["date"]).dt.normalize()
-        df = df.set_index("date").sort_index()[["open", "high", "low", "close"]].astype(float)
+        df = df.drop_duplicates("date", keep="last").set_index("date").sort_index()[["open", "high", "low", "close"]].astype(float)
         _save(df, path)
         return df.loc[start:end]
 
