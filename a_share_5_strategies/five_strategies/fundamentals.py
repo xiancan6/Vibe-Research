@@ -80,6 +80,14 @@ class Fundamentals:
             for k in ("notice_b", "cash", "fa", "ca", "cl", "sl", "ll", "bp", "nc1", "shares", "eq"):
                 p[k] = np.nan
         p["shares"] = p["shares"].ffill()
+        # 股本字段是“金额”，面值不是 1 元（如紫金矿业 0.1 元）或字段口径异常时与股数对不上：
+        # 用 归母净利润 ÷ 基本每股收益 反推股数；与股本字段相差超过 30% 时改用反推值
+        ok = (p["eps"].abs() > 0.05) & (p["np"].abs() > 0) & (p["shares"] > 0)
+        if ok.any():
+            implied = (p["np"] / p["eps"]).where(ok)
+            ratio = float((implied / p["shares"])[ok].median())
+            if not 0.77 < ratio < 1.3:
+                p["shares"] = implied.ffill().bfill()
         p["dnp_q"] = _single_quarter(p["dnp"], p.index.to_series())
         p["rev_q"] = _single_quarter(p["rev"], p.index.to_series())
         p["eps_q"] = p["dnp_q"] / p["shares"]          # 单季扣非 EPS
